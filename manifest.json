@@ -1,0 +1,7 @@
+ "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "16x16",
+      "type": "image/png",
+      "purpose": "any"
+    }
