@@ -775,6 +775,81 @@ section, footer {
   box-shadow: 0 0 10px rgba(255, 213, 79, 0.48);
 }
 
+.ev-carousel-wrap {
+  position: relative;
+}
+
+.ev-nav-btn {
+  position: absolute;
+  top: calc(50% - 0.3rem);
+  transform: translateY(-50%);
+  z-index: 4;
+  width: clamp(36px, 9.2vw, 40px);
+  height: clamp(36px, 9.2vw, 40px);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: linear-gradient(135deg, rgba(255, 252, 242, 0.24) 0%, rgba(255, 246, 224, 0.1) 100%);
+  border: 1.5px solid rgba(232, 201, 107, 0.72);
+  color: var(--wh);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), 0 0 10px rgba(232, 201, 107, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease, transform 0.22s ease, opacity 0.22s ease, box-shadow 0.22s ease;
+}
+
+.ev-nav-btn svg {
+  width: clamp(18px, 4.6vw, 21px);
+  height: clamp(18px, 4.6vw, 21px);
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.38));
+}
+
+.ev-nav-prev {
+  left: clamp(0.45rem, 2.2vw, 1.5rem);
+}
+
+.ev-nav-next {
+  right: clamp(0.45rem, 2.2vw, 1.5rem);
+}
+
+.ev-nav-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(255, 252, 242, 0.32) 0%, rgba(255, 246, 224, 0.16) 100%);
+  border-color: rgba(255, 213, 79, 0.88);
+  color: var(--wh);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.44), 0 0 16px rgba(232, 201, 107, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.ev-nav-btn:active:not(:disabled) {
+  transform: translateY(-50%) scale(0.93);
+}
+
+.ev-nav-btn:focus-visible {
+  outline: 2.5px solid var(--gd-bright);
+  outline-offset: 3px;
+}
+
+.ev-nav-btn:disabled {
+  opacity: 0.28;
+  cursor: default;
+  pointer-events: none;
+  border-color: rgba(232, 201, 107, 0.28);
+  box-shadow: none;
+}
+
+@media (min-width: 1180px) {
+  .ev-dots,
+  .ev-nav-btn {
+    display: none;
+  }
+}
+
 #letter {
   background: #FFFEF9;
 }
@@ -985,7 +1060,7 @@ section, footer {
     transform: none !important;
     transition: none !important;
   }
-  #start-screen, .ecard, .ev-dot {
+  #start-screen, .ecard, .ev-dot, .ev-nav-btn {
     transition: none !important;
   }
 }
@@ -13729,6 +13804,12 @@ section, footer {
       <span class="ev-swipe-hint rv" aria-hidden="true">← Swipe →</span>
     </div>
 
+    <div class="ev-carousel-wrap">
+      <button type="button" class="ev-nav-btn ev-nav-prev" id="ev-prev" aria-label="Previous event" title="Previous event" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="14.5 18 8.5 12 14.5 6"></polyline>
+        </svg>
+      </button>
     <div class="ev-carousel rv-pop" id="ev-carousel" aria-label="Event Schedule">
       <div class="ecard is-active">
         <svg class="eico" width="48" height="48" viewBox="0 0 52 52" fill="none" aria-hidden="true">
@@ -13843,6 +13924,12 @@ section, footer {
         <div class="edate">Sormishtha Residency</div>
         <div class="etime">Sen Raliegh Road, Asansol- 713305</div>
       </div>
+    </div>
+      <button type="button" class="ev-nav-btn ev-nav-next" id="ev-next" aria-label="Next event" title="Next event">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9.5 18 15.5 12 9.5 6"></polyline>
+        </svg>
+      </button>
     </div>
     <div class="ev-dots" aria-hidden="true"><span class="ev-dot is-active"></span><span class="ev-dot"></span><span class="ev-dot"></span></div>
   
@@ -14325,7 +14412,20 @@ section, footer {
     if (!track) return;
     const cards = qsa('.ecard', track);
     const dots = qsa('.ev-dot');
+    const prevBtn = qs('#ev-prev');
+    const nextBtn = qs('#ev-next');
     if (!cards.length) return;
+
+    let pendingIdx = null;
+    let pendingTimer = null;
+
+    function clearPending() {
+      pendingIdx = null;
+      if (pendingTimer) {
+        window.clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+    }
 
     function getNearestIndex() {
       const center = track.scrollLeft + track.clientWidth / 2;
@@ -14346,6 +14446,36 @@ section, footer {
       const activeIdx = getNearestIndex();
       cards.forEach((c, i) => c.classList.toggle('is-active', i === activeIdx));
       dots.forEach((d, i) => d.classList.toggle('is-active', i === activeIdx));
+      if (prevBtn) prevBtn.disabled = activeIdx <= 0;
+      if (nextBtn) nextBtn.disabled = activeIdx >= cards.length - 1;
+    }
+
+    function scrollToCard(idx) {
+      const clamped = Math.max(0, Math.min(cards.length - 1, idx));
+      const target = cards[clamped];
+      if (!target) return;
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+      const dest = target.offsetLeft + target.offsetWidth / 2 - track.clientWidth / 2;
+      pendingIdx = clamped;
+      if (pendingTimer) window.clearTimeout(pendingTimer);
+      pendingTimer = window.setTimeout(clearPending, 700);
+      track.scrollTo({
+        left: Math.max(0, Math.min(maxScroll, dest)),
+        behavior: REDUCED_MOTION ? 'auto' : 'smooth'
+      });
+    }
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        const base = pendingIdx !== null ? pendingIdx : getNearestIndex();
+        scrollToCard(base - 1);
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        const base = pendingIdx !== null ? pendingIdx : getNearestIndex();
+        scrollToCard(base + 1);
+      });
     }
 
     let scrollRaf = false;
@@ -14367,7 +14497,15 @@ section, footer {
     let startX = 0;
     let startScroll = 0;
 
+    track.addEventListener('touchstart', clearPending, { passive: true });
+    track.addEventListener('wheel', clearPending, { passive: true });
+    track.addEventListener('scrollend', () => {
+      clearPending();
+      updateActive();
+    });
+
     track.addEventListener('pointerdown', (e) => {
+      clearPending();
       if (e.pointerType === 'touch' || e.button !== 0) return;
       dragging = true;
       startX = e.clientX;
@@ -14396,6 +14534,7 @@ section, footer {
 
     track.addEventListener('pointerup', endDrag);
     track.addEventListener('pointercancel', endDrag);
+    window.addEventListener('resize', updateActive, { passive: true });
 
     updateActive();
   }
